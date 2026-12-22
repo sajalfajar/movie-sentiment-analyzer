@@ -76,14 +76,27 @@ function predict(text) {
   }
   norm = Math.sqrt(norm) || 1;
 
-  let score = MODEL.intercept;
-  for (const idx in vals) score += MODEL.coef[idx] * (vals[idx] / norm);
+  let score = MODEL.intercept, posPush = 0, negPush = 0;
+  for (const idx in vals) {
+    const c = MODEL.coef[idx] * (vals[idx] / norm);
+    score += c;
+    if (c > 0) posPush += c; else negPush -= c;
+  }
 
   const pPos = 1 / (1 + Math.exp(-score));
   const isPos = pPos >= 0.5;
+  const conf = (isPos ? pPos : 1 - pPos);
+
+  // Mixed review: strong words on BOTH sides, or the model is unsure
+  const strong = Math.min(posPush, negPush);
+  const ratio = strong / (Math.max(posPush, negPush) || 1);
+  const isMixed = (strong >= 0.4 && ratio >= 0.25) || conf < 0.65;
+
   return {
-    sentiment: isPos ? "Positive" : "Negative",
-    confidence: Math.round((isPos ? pPos : 1 - pPos) * 1000) / 10,
+    sentiment: isMixed ? "Mixed" : (isPos ? "Positive" : "Negative"),
+    confidence: Math.round(conf * 1000) / 10,
+    pPos: Math.round(pPos * 1000) / 10,
+    pNeg: Math.round((1 - pPos) * 1000) / 10,
   };
 }
 
@@ -102,17 +115,20 @@ if (btn) {
       await modelReady;
       const data = predict(text);
       const isPos = data.sentiment === "Positive";
+      const isMixed = data.sentiment === "Mixed";
 
       const box = document.getElementById("result");
-      box.className = (isPos ? "pos" : "neg");
+      box.className = (isMixed ? "mixed" : isPos ? "pos" : "neg");
       void box.offsetWidth;
       box.classList.add("show");
-      document.getElementById("emoji").textContent = isPos ? "😍" : "😞";
+      document.getElementById("emoji").textContent = isMixed ? "🤔" : isPos ? "😍" : "😞";
       document.getElementById("label").textContent = data.sentiment + " Review";
-      document.getElementById("conf").textContent = "Confidence: " + data.confidence + "%";
+      document.getElementById("conf").textContent = isMixed
+        ? "Both feelings found · Positive " + data.pPos + "% · Negative " + data.pNeg + "%"
+        : "Confidence: " + data.confidence + "%";
       const fill = document.getElementById("fill");
       fill.style.width = "0";
-      setTimeout(() => (fill.style.width = data.confidence + "%"), 50);
+      setTimeout(() => (fill.style.width = (isMixed ? 50 : data.confidence) + "%"), 50);
     } catch (e) {
       alert("Model file could not be loaded.");
     }
