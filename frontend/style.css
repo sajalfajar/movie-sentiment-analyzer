@@ -101,6 +101,7 @@ textarea:focus { border-color: var(--purple); box-shadow: 0 0 0 4px rgba(139,92,
 #result { margin-top: 22px; padding: 24px; border-radius: 20px; text-align: center; }
 #result.pos { background: var(--mint-bg); color: #047857; }
 #result.neg { background: var(--coral-bg); color: #BE123C; }
+#result.mixed { background: #FEF3C7; color: #B45309; }
 #result.show { animation: pop .5s cubic-bezier(.2,1.4,.4,1); }
 @keyframes pop { from { opacity: 0; transform: scale(.85); } to { opacity: 1; transform: scale(1); } }
 #emoji { font-size: 46px; }
@@ -109,6 +110,7 @@ textarea:focus { border-color: var(--purple); box-shadow: 0 0 0 4px rgba(139,92,
 #fill { height: 100%; width: 0; border-radius: 99px; transition: width 1s ease; }
 .pos #fill { background: var(--mint); }
 .neg #fill { background: var(--coral); }
+.mixed #fill { background: #F59E0B; }
 #conf { font-size: 14px; font-weight: 500; }
 
 /* stats */
