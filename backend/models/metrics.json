@@ -1,23 +1,28 @@
 {
-  "best": "Logistic Regression",
+  "best": "SVM",
   "results": {
     "Naive Bayes": {
-      "accuracy": 0.8522,
-      "precision": 0.8725,
-      "recall": 0.825,
-      "f1": 0.8481
+      "accuracy": 0.6814871844224168,
+      "precision": 0.6964150902063632,
+      "recall": 0.6814871844224168,
+      "f1": 0.6680323234705307
     },
     "Logistic Regression": {
-      "accuracy": 0.8834,
-      "precision": 0.8815,
-      "recall": 0.8858,
-      "f1": 0.8837
+      "accuracy": 0.7093317935392808,
+      "precision": 0.7179473198124863,
+      "recall": 0.7093317935392808,
+      "f1": 0.7105380960399197
     },
     "SVM": {
-      "accuracy": 0.8753,
-      "precision": 0.8851,
-      "recall": 0.8625,
-      "f1": 0.8737
+      "accuracy": 0.7244089436371218,
+      "precision": 0.7251924261854464,
+      "recall": 0.7244089436371218,
+      "f1": 0.7247156997744091
     }
-  }
+  },
+  "labels": [
+    0,
+    1,
+    2
+  ]
 }

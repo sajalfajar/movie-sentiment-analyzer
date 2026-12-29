@@ -1,5 +1,8 @@
 
-// Navbar blur on scroll
+// =====================================
+// NAVBAR BLUR ON SCROLL
+// =====================================
+
 const nav = document.querySelector("nav");
 
 if (nav) {
@@ -8,7 +11,11 @@ if (nav) {
   });
 }
 
-// Count-up numbers
+
+// =====================================
+// COUNT UP NUMBERS
+// =====================================
+
 function countUp(el) {
   const target = parseFloat(el.dataset.count);
   const dec = parseInt(el.dataset.dec || 0);
@@ -30,7 +37,11 @@ function countUp(el) {
   requestAnimationFrame(step);
 }
 
-// Model metrics
+
+// =====================================
+// MODEL METRICS
+// =====================================
+
 fetch("metrics.json")
   .then(r => r.json())
   .then(data => {
@@ -67,7 +78,11 @@ fetch("metrics.json")
     document.querySelectorAll("[data-count]").forEach(countUp);
   });
 
-// Example review buttons
+
+// =====================================
+// EXAMPLE REVIEW BUTTONS
+// =====================================
+
 document.querySelectorAll(".chip").forEach(chip => {
   chip.addEventListener("click", () => {
     const review = document.getElementById("review");
@@ -99,7 +114,9 @@ const ratingLabels = [
   "Excellent"
 ];
 
+
 // Load saved ratings
+
 function getRatings() {
   try {
     return JSON.parse(localStorage.getItem("sentiflixRatings")) || [];
@@ -108,7 +125,9 @@ function getRatings() {
   }
 }
 
+
 // Select stars
+
 stars.forEach(star => {
   star.addEventListener("click", () => {
     selectedRating = Number(star.dataset.rating);
@@ -126,7 +145,9 @@ stars.forEach(star => {
   });
 });
 
+
 // Display rating history
+
 function displayRatings() {
   const ratings = getRatings();
 
@@ -158,15 +179,19 @@ function displayRatings() {
     const row = document.createElement("p");
 
     row.style.marginTop = "10px";
+
     row.textContent =
-      item.movie + " - " + "★".repeat(item.rating) +
+      item.movie + " - " +
+      "★".repeat(item.rating) +
       "☆".repeat(5 - item.rating);
 
     history.appendChild(row);
   });
 }
 
+
 // Save movie rating
+
 if (saveRating) {
   saveRating.addEventListener("click", () => {
     const name = movieName.value.trim();
@@ -220,105 +245,14 @@ displayRatings();
 
 
 // =====================================
-// SENTIMENT MODEL
-// =====================================
-
-let MODEL = null;
-
-const modelReady = fetch("model.json")
-  .then(r => {
-    if (!r.ok) throw new Error("Model file not found");
-    return r.json();
-  })
-  .then(m => {
-    MODEL = m;
-    MODEL.stopSet = new Set(m.stop_words);
-  });
-
-function cleanText(text) {
-  return text.toLowerCase()
-    .replace(/<.*?>/g, " ")
-    .replace(/[^a-z\s]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function predict(text) {
-  const clean = cleanText(text);
-
-  const tokens = clean.split(" ")
-    .filter(w => w.length >= 2 && !MODEL.stopSet.has(w));
-
-  const counts = {};
-
-  const add = t => {
-    if (t in MODEL.vocab) {
-      counts[t] = (counts[t] || 0) + 1;
-    }
-  };
-
-  tokens.forEach(add);
-
-  for (let i = 0; i < tokens.length - 1; i++) {
-    add(tokens[i] + " " + tokens[i + 1]);
-  }
-
-  let norm = 0;
-  const vals = {};
-
-  for (const t in counts) {
-    const idx = MODEL.vocab[t];
-    const v = counts[t] * MODEL.idf[idx];
-
-    vals[idx] = v;
-    norm += v * v;
-  }
-
-  norm = Math.sqrt(norm) || 1;
-
-  let score = MODEL.intercept;
-  let posPush = 0;
-  let negPush = 0;
-
-  for (const idx in vals) {
-    const c = MODEL.coef[idx] * (vals[idx] / norm);
-
-    score += c;
-
-    if (c > 0) {
-      posPush += c;
-    } else {
-      negPush -= c;
-    }
-  }
-
-  const pPos = 1 / (1 + Math.exp(-score));
-  const isPos = pPos >= 0.5;
-  const conf = isPos ? pPos : 1 - pPos;
-
-  const strong = Math.min(posPush, negPush);
-  const ratio = strong / (Math.max(posPush, negPush) || 1);
-
-  const isMixed =
-    (strong >= 0.4 && ratio >= 0.25) || conf < 0.65;
-
-  return {
-    sentiment: isMixed ? "Mixed" : (isPos ? "Positive" : "Negative"),
-    confidence: Math.round(conf * 1000) / 10,
-    pPos: Math.round(pPos * 1000) / 10,
-    pNeg: Math.round((1 - pPos) * 1000) / 10
-  };
-}
-
-
-// =====================================
-// REVIEW ANALYSIS
+// SENTIMENT ANALYSIS WITH FASTAPI
 // =====================================
 
 const btn = document.getElementById("btn");
 
 if (btn) {
   btn.addEventListener("click", async () => {
+
     const reviewElement = document.getElementById("review");
     const text = reviewElement.value.trim();
 
@@ -335,47 +269,130 @@ if (btn) {
     btn.disabled = true;
 
     try {
-      await modelReady;
 
-      const data = predict(text);
+      const response = await fetch(
+        "http://127.0.0.1:8000/predict",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            text: text
+          })
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error("Prediction failed");
+      }
+
+      const data = await response.json();
+
+      if (data.error) {
+        throw new Error(data.error);
+      }
 
       const isPos = data.sentiment === "Positive";
-      const isMixed = data.sentiment === "Mixed";
+      const isNeutral = data.sentiment === "Neutral";
 
       const box = document.getElementById("result");
 
-      box.className = isMixed ? "mixed" : isPos ? "pos" : "neg";
+      box.className = isPos
+        ? "pos"
+        : isNeutral
+          ? "mixed"
+          : "neg";
 
       void box.offsetWidth;
+
       box.classList.add("show");
 
       document.getElementById("emoji").textContent =
-        isMixed ? "🤔" : isPos ? "😍" : "😞";
+        isPos
+          ? "😍"
+          : isNeutral
+            ? "😐"
+            : "😞";
 
       document.getElementById("label").textContent =
         data.sentiment + " Review";
 
       document.getElementById("conf").textContent =
-        isMixed
-          ? "Both feelings found · Positive " +
-            data.pPos + "% · Negative " + data.pNeg + "%"
-          : "Confidence: " + data.confidence + "%";
+        "Predicted Sentiment: " + data.sentiment;
 
       const fill = document.getElementById("fill");
 
       fill.style.width = "0";
 
       setTimeout(() => {
-        fill.style.width =
-          (isMixed ? 50 : data.confidence) + "%";
+        fill.style.width = "100%";
       }, 50);
 
     } catch (e) {
+
       console.error(e);
-      alert("Model file could not be loaded.");
+
+      alert(
+        "Could not connect to sentiment model. Please check backend."
+      );
+
     }
 
     btnText.textContent = "Analyze Review";
     btn.disabled = false;
+
   });
 }
+// ===== REVIEW HISTORY =====
+(() => {
+  const btn = document.getElementById("btn");
+  const review = document.getElementById("review");
+  if (!btn || !review) return;
+
+  const box = document.createElement("div");
+  box.id = "webHistory";
+  box.style.cssText = "max-width:640px;margin:24px auto;padding:20px;background:#fff;color:#2b1b3d;border-radius:16px";
+  document.getElementById("result").parentElement.after(box);
+
+  // hide this box if the extension is already showing history
+  const style = document.createElement("style");
+  style.textContent = "body:has(#sfHistory) #webHistory{display:none}";
+  document.head.append(style);
+
+  const get = () => JSON.parse(localStorage.getItem("reviewHistory") || "[]");
+
+  function show() {
+    box.innerHTML = "<h3>🕘 Review History</h3>";
+    const list = get();
+    if (!list.length) box.append("No reviews yet.");
+    list.forEach(h => {
+      const p = document.createElement("p");
+      p.style.marginTop = "8px";
+      p.textContent = h.sentiment + ": " + h.text.slice(0, 90);
+      box.append(p);
+    });
+    if (list.length) {
+      const del = document.createElement("button");
+      del.textContent = "Delete history";
+      del.style.cssText = "margin-top:12px;padding:8px 14px;cursor:pointer";
+      del.onclick = () => { localStorage.removeItem("reviewHistory"); show(); };
+      box.append(del);
+    }
+  }
+
+  let text = "";
+  btn.addEventListener("click", () => { text = review.value.trim(); }, true);
+
+  // save when the result is ready
+  new MutationObserver(() => {
+    if (btn.disabled || !text) return;
+    const sentiment = document.getElementById("label").textContent.split(" ")[0];
+    const list = [{ text, sentiment }, ...get()].slice(0, 10);
+    localStorage.setItem("reviewHistory", JSON.stringify(list));
+    text = "";
+    show();
+  }).observe(btn, { attributes: true, attributeFilter: ["disabled"] });
+
+  show();
+})();
