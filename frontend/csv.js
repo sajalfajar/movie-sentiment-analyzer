@@ -44,6 +44,32 @@
     output.appendChild(p);
   }
 
+  // Saare results ki CSV file download karo
+  function addDownload(results) {
+    const quote = v => {
+      let s = String(v);
+      if (/^[=+\-@]/.test(s)) s = "'" + s; // Excel formula se bachao
+      return '"' + s.replace(/"/g, '""') + '"';
+    };
+    const lines = ["review,sentiment,confidence"].concat(
+      results.map(r => [quote(r.text), r.sentiment, r.confidence].join(","))
+    );
+
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "chip";
+    button.textContent = "⬇️ Download all results";
+    button.addEventListener("click", () => {
+      const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = "sentiflix-results.csv";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    });
+    output.appendChild(button);
+  }
+
   input.addEventListener("change", async () => {
     const file = input.files[0];
     if (!file) return;
@@ -69,6 +95,8 @@
       const count = s => results.filter(r => r.sentiment === s).length;
 
       addLine(`Total: ${results.length} | 😍 Positive: ${count("Positive")} | 😞 Negative: ${count("Negative")} | 🤔 Mixed: ${count("Mixed")}`);
+
+      addDownload(results);
 
       results.slice(0, 20).forEach((r, i) => {
         const short = r.text.length > 60 ? r.text.slice(0, 60) + "..." : r.text;
