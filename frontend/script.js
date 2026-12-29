@@ -245,14 +245,105 @@ displayRatings();
 
 
 // =====================================
-// SENTIMENT ANALYSIS WITH FASTAPI
+// SENTIMENT MODEL
+// =====================================
+
+let MODEL = null;
+
+const modelReady = fetch("model.json")
+  .then(r => {
+    if (!r.ok) throw new Error("Model file not found");
+    return r.json();
+  })
+  .then(m => {
+    MODEL = m;
+    MODEL.stopSet = new Set(m.stop_words);
+  });
+
+function cleanText(text) {
+  return text.toLowerCase()
+    .replace(/<.*?>/g, " ")
+    .replace(/[^a-z\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function predict(text) {
+  const clean = cleanText(text);
+
+  const tokens = clean.split(" ")
+    .filter(w => w.length >= 2 && !MODEL.stopSet.has(w));
+
+  const counts = {};
+
+  const add = t => {
+    if (t in MODEL.vocab) {
+      counts[t] = (counts[t] || 0) + 1;
+    }
+  };
+
+  tokens.forEach(add);
+
+  for (let i = 0; i < tokens.length - 1; i++) {
+    add(tokens[i] + " " + tokens[i + 1]);
+  }
+
+  let norm = 0;
+  const vals = {};
+
+  for (const t in counts) {
+    const idx = MODEL.vocab[t];
+    const v = counts[t] * MODEL.idf[idx];
+
+    vals[idx] = v;
+    norm += v * v;
+  }
+
+  norm = Math.sqrt(norm) || 1;
+
+  let score = MODEL.intercept;
+  let posPush = 0;
+  let negPush = 0;
+
+  for (const idx in vals) {
+    const c = MODEL.coef[idx] * (vals[idx] / norm);
+
+    score += c;
+
+    if (c > 0) {
+      posPush += c;
+    } else {
+      negPush -= c;
+    }
+  }
+
+  const pPos = 1 / (1 + Math.exp(-score));
+  const isPos = pPos >= 0.5;
+  const conf = isPos ? pPos : 1 - pPos;
+
+  const strong = Math.min(posPush, negPush);
+  const ratio = strong / (Math.max(posPush, negPush) || 1);
+
+  const isMixed =
+    (strong >= 0.4 && ratio >= 0.25) || conf < 0.65;
+
+  return {
+    sentiment: isMixed ? "Mixed" : (isPos ? "Positive" : "Negative"),
+    confidence: Math.round(conf * 1000) / 10,
+    pPos: Math.round(pPos * 1000) / 10,
+    pNeg: Math.round((1 - pPos) * 1000) / 10
+  };
+}
+
+
+// =====================================
+// REVIEW ANALYSIS
 // =====================================
 
 const btn = document.getElementById("btn");
 
 if (btn) {
   btn.addEventListener("click", async () => {
-
     const reviewElement = document.getElementById("review");
     const text = reviewElement.value.trim();
 
@@ -269,81 +360,87 @@ if (btn) {
     btn.disabled = true;
 
     try {
+      await modelReady;
 
-      const response = await fetch(
-        "http://127.0.0.1:8000/predict",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            text: text
-          })
-        }
-      );
-
-      if (!response.ok) {
-        throw new Error("Prediction failed");
-      }
-
-      const data = await response.json();
-
-      if (data.error) {
-        throw new Error(data.error);
-      }
+      const data = predict(text);
+      addStat(data.sentiment);
 
       const isPos = data.sentiment === "Positive";
-      const isNeutral = data.sentiment === "Neutral";
+      const isMixed = data.sentiment === "Mixed";
 
       const box = document.getElementById("result");
 
-      box.className = isPos
-        ? "pos"
-        : isNeutral
-          ? "mixed"
-          : "neg";
+      box.className = isMixed ? "mixed" : isPos ? "pos" : "neg";
 
       void box.offsetWidth;
-
       box.classList.add("show");
 
       document.getElementById("emoji").textContent =
-        isPos
-          ? "😍"
-          : isNeutral
-            ? "😐"
-            : "😞";
+        isMixed ? "🤔" : isPos ? "😍" : "😞";
 
       document.getElementById("label").textContent =
         data.sentiment + " Review";
 
       document.getElementById("conf").textContent =
-        "Predicted Sentiment: " + data.sentiment;
+        isMixed
+          ? "Both feelings found · Positive " +
+            data.pPos + "% · Negative " + data.pNeg + "%"
+          : "Confidence: " + data.confidence + "%";
 
       const fill = document.getElementById("fill");
 
       fill.style.width = "0";
 
       setTimeout(() => {
-        fill.style.width = "100%";
+        fill.style.width =
+          (isMixed ? 50 : data.confidence) + "%";
       }, 50);
 
     } catch (e) {
-
       console.error(e);
-
-      alert(
-        "Could not connect to sentiment model. Please check backend."
-      );
-
+      alert("Model file could not be loaded.");
     }
 
     btnText.textContent = "Analyze Review";
     btn.disabled = false;
-
   });
 }
+
+
+// =====================================
+// SENTIMENT STATISTICS
+// =====================================
+
+function getStats() {
+  try {
+    return JSON.parse(localStorage.getItem("sentiflixStats")) || { Positive: 0, Negative: 0, Mixed: 0 };
+  } catch {
+    return { Positive: 0, Negative: 0, Mixed: 0 };
+  }
+}
+
+function showStats() {
+  if (!document.getElementById("totalReviews")) return;
+  const s = getStats();
+  const total = s.Positive + s.Negative + s.Mixed;
+  const percent = n => (total ? Math.round((n / total) * 100) : 0) + "%";
+  document.getElementById("totalReviews").textContent = total;
+  document.getElementById("positiveReviews").textContent = percent(s.Positive);
+  document.getElementById("negativeReviews").textContent = percent(s.Negative);
+  document.getElementById("neutralReviews").textContent = percent(s.Mixed);
+}
+
+function addStat(sentiment) {
+  const s = getStats();
+  s[sentiment]++;
+  try {
+    localStorage.setItem("sentiflixStats", JSON.stringify(s));
+  } catch {}
+  showStats();
+}
+
+showStats();
+
 // ===== REVIEW HISTORY =====
 (() => {
   const btn = document.getElementById("btn");
