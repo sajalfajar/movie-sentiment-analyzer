@@ -1,17 +1,33 @@
 # Sentiflix: Movie Review Sentiment Analyzer
 
-An NLP project that classifies movie reviews as **positive** or **negative**.
+An NLP project that classifies movie reviews as **positive**, **negative** or **mixed**.
 
 **Made by:** Sajal Fajar
 **Course:** NLP Course Project, Abasyn University
 **Live Demo:** https://movie-sentiment-analyzer-mu.vercel.app/
 
 ## Features
+
+### Model
 - Trained on 50,000 IMDB reviews
 - Compares 3 models: Naive Bayes, Logistic Regression and SVM
 - Best model: Logistic Regression (88.3% accuracy)
-- Live website with confidence score
 - Model Results page with charts and confusion matrices
+
+### Website
+- Positive, Negative or Mixed result with confidence score
+- Important words highlighting
+- Voice input (Chrome or Edge, internet required)
+- Word counter and Clear button
+- CSV upload to analyze many reviews at once
+- Copy and share result
+- PDF report
+- Compare two reviews
+- Movie-wise summary
+- Movie rating system
+- Sentiment statistics, pie chart and review history
+- Dark / light mode
+- Animated popcorn background
 
 ## Tech Stack
 Python, scikit-learn, TF-IDF, FastAPI, HTML, CSS, JavaScript
@@ -26,10 +42,17 @@ Python, scikit-learn, TF-IDF, FastAPI, HTML, CSS, JavaScript
 ## Project Structure
 ```
 backend/    eda.py, preprocess.py, train.py, app.py, models, charts
-frontend/   index.html, metrics.html, style.css, script.js
+frontend/   index.html, metrics.html, style.css, script.js,
+            one .js file per extra feature, model.json
 ```
 
 ## How to Run Locally
+
+### Website only
+Open the `frontend` folder in VS Code and start `index.html` with Live Server.
+The model runs in the browser from `model.json`.
+
+### Train the models again
 ```
 cd backend
 python -m venv venv
